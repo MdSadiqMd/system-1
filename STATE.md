@@ -1,0 +1,574 @@
+# STATE (compaction-safe; update after every meaningful step)
+
+> **SUBMISSION CANDIDATE (2026-12-13 15:21):** sys1_exp06_fullsft_wise06 (Modal full SFT, WiSE 0.6), on Puget at ~/extractor-worker/merged/sys1_exp06_fullsft_wise06. XB 86.0, CORD 66.9, rules 62.3, fable 63.7, SOB val 81.4; batch-1 p50 1.12 s; 256K serves; 8.95B params. Needs the human's explicit approval before any HF upload or submission (deadline 18:00 IST). Fallback: exp04 WiSE 0.5, merge 131821.
+
+> **NEEDS HUMAN OK (2026-12-13 09:30):** sys1_exp05's 900 real_hard_traps rows were designed from web_hard_stress failure patterns (reviewer confirmed), which breaks addendum 10. web_hard_stress is now dev-guided for exp05 and later. exp04 and exp05 are both >2 h trains without a pilot. Decide: keep exp05 eligible, or drop it.
+
+> **NORTH STAR (human steering 2026-12-09, program.md §13b.5 J; re-read J after every compaction):**
+> - **Goal.** An EXTREMELY accurate and EXTREMELY fast System-1 extraction model:
+>   - ≤9B, on the Qwen3.5-9B base;
+>   - merged bf16 weights, served on stock vLLM chat-completions;
+>   - must work on real documents, not just our synthetic ones.
+> - **Primary metric.** SOB validation weighted VA on text + image + audio, at board weights.
+> - **Co-primary.** A real-doc dev set from HF `interfaze-ai/system-one-extraction`.
+> - **Guardrail.** LeafBench v1 (frozen) must show no significant drop.
+> - **KEEP rule.** Primary CI > 0, no significant LeafBench drop, and p50 no more than 5% worse.
+> - **Scoring.** Everything unconstrained (no guided decoding). Speed is first-class: p50/p95, output tok/s and output tokens per item for every candidate.
+> - **GPU.** Linux 55 GB combined (`LINUX_GPU_CAP_GB`); one ≥128K job at a time, up to 45 GB (`LINUX_GPU_LONGCTX_CAP_GB`). The actually-free rule and its 4 GB margin are unchanged. Run jobs in parallel.
+> - **Mac.** Works in parallel: data, Claude, scoring, bucketing, activation analysis. Its GPU cap stays 28 GB; KEEP and DISCARD use Linux numbers only.
+> - **Interp.** Mandatory, aimed at the top SOB/real-doc failure bucket. It never takes a slot from a candidate eval and no longer gates a launch.
+> - **Stop doing** (U1–U10): non-safety verify, R1 and R2, polling chatter, other-model baselines, Claude ceilings, LeafBench building, stale reserves, re-running finished checks, long bookkeeping. Don't waste compute, time or tokens.
+> - **Next.** (a) rules + clear stale reserves → (b) exp007 unconstrained SOB val + latency beside exp008's unconstrained evals; Mac builds the real-doc split and data → (c) exp008 KEEP/DISCARD, close moves_list → (d) failure buckets + interp on the new top cause → (e) exp009 = full SOB train + real-doc-style data + real-length long data.
+> - **Set aside by the reviewing agent at the human's request (2026-12-09 01:08).** The exp008 chain (`ext-chain8`) was stopped, because all its evals were constrained. exp008's merge `merge_adapter-merge-qwen3.5-9b-20261209-005546` is done; re-run its evals unconstrained.
+
+
+<!-- top:begin -->
+- **last GPU job launched:** 2026-12-13 15:43:01, Linux, `vllm_serve-latency-qwen3.5-9b-20261213-154301`
+- **last scored result:** 2026-12-13 14:18:38, merged/merge_adapter-merge-qwen3.5-9b-20261213-131821 pool rules_real_dev dev weighted VA 0.53037, n 306, linux-cuda-vllm, `vllm_generate-bench-rules_real_dev-qwen3.5-9b-20261213-141618`
+- **GPU idle since:** idle, waiting for VRAM in `reserve` (see BLOCKED.md): `json_probe-jsonprobe-attr-20261209-134439` 5881 min, `lora_train-pool-sft-qwen3.5-9b-20261209-020620` 6576 min, `merge_adapter-merge-qwen3.5-9b-20261209-132312` 5901 min, `merge_adapter-merge-qwen3.5-9b-20261213-014128` 835 min, `vllm_generate-bench-realdoc_dev-qwen3.5-9b-20261209-020112` 6569 min, `vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-014814` 837 min, `vllm_generate-bench-v1_long_dev-qwen3.5-9b-20261207-033202` 9373 min, `vllm_generate-bench-v1_long_dev-qwen3.5-9b-20261207-042908` 9316 min, `vllm_generate-bench-v1_long_dev-qwen3.5-9b-20261207-092222` 9023 min, `vllm_generate-jsonstress-exp009-20261209-132142` 5904 min, `vllm_serve-latency-qwen3.5-9b-20261209-085917` 6166 min, `vllm_serve-latency-qwen3.5-9b-20261209-160811` 5737 min
+<!-- top:end -->
+
+<!-- machine:begin -->
+_Written by `uv run extractor state` at 2026-12-13 15:45:27 from the records on disk; do not edit by hand._
+- **Running jobs:**
+  - Linux: none (worker job list read 2026-12-13 15:45:15).
+  - Mac: none on the GPU (ledger empty). Detached tmux sessions: `ext-caffeinate` PID 22917.
+- **Last Linux snapshot (2026-12-13 15:45:15):** VRAM free 64.37 / 95.59 GB, ours 0 GB (reserved 0), WORKER_ROOT 79.75 GB, fs free 226.94 GB, our RSS 0 GB, RAM available 97.64 GB.
+- **Linux status:** free for a standard job (28 GB incl. margin, counting what our own jobs hold) since 2026-12-13 00:22:54.
+- **Last verify:** `reports/verify/20261209-012032.json` (phase 0): PASS 435, FAIL 185, VIOLATED_ADMITTED 38, DEFERRED-HUMAN 28, PENDING 365, REVIEW 161. FAIL: ['R-027', 'R-050', 'R-081', 'R-127', 'R-146', 'R-148', 'R-150', 'R-152', 'R-157', 'R-161', 'R-165', 'R-166', 'R-169', 'R-178', 'R-209', 'R-210', 'R-211', 'R-212', 'R-215', 'R-216', 'R-217', 'R-219', 'R-242', 'R-261', 'R-268', 'R-276', 'R-281', 'R-303', 'R-310', 'R-311', 'R-312', 'R-315', 'R-316', 'R-317', 'R-318', 'R-319', 'R-320', 'R-321', 'R-328', 'R-329', 'R-334', 'R-340', 'R-342', 'R-348', 'R-367', 'R-395', 'R-403', 'R-404', 'R-409', 'R-419', 'R-486', 'R-487', 'R-489', 'R-490', 'R-491', 'R-492', 'R-493', 'R-558', 'R-578', 'R-579', 'R-604', 'R-619', 'R-621', 'R-622', 'R-623', 'R-624', 'R-632', 'R-635', 'R-636', 'R-639', 'R-640', 'R-641', 'R-642', 'R-643', 'R-644', 'R-645', 'R-646', 'R-647', 'R-648', 'R-649', 'R-650', 'R-651', 'R-652', 'R-653', 'R-654', 'R-655', 'R-656', 'R-657', 'R-658', 'R-659', 'R-660', 'R-671', 'R-673', 'R-676', 'R-682', 'R-712', 'R-713', 'R-714', 'R-715', 'R-716', 'R-717', 'R-720', 'R-721', 'R-743', 'R-747', 'R-756', 'R-788', 'R-789', 'R-790', 'R-791', 'R-792', 'R-833', 'R-834', 'R-835', 'R-836', 'R-837', 'R-838', 'R-839', 'R-840', 'R-919', 'R-920', 'R-921', 'R-922', 'R-924', 'R-937', 'R-970', 'R-971', 'R-983', 'R-990', 'R-993', 'R-996', 'R-1006', 'R-1007', 'R-1008', 'R-1009', 'R-1011', 'R-1027', 'R-1028', 'R-1029', 'R-1030', 'R-1031', 'R-1032', 'R-1034', 'R-1035', 'R-1036', 'R-1037', 'R-1038', 'R-1039', 'R-1040', 'R-1046', 'R-1089', 'R-1090', 'R-1091', 'R-1092', 'R-1093', 'R-1104', 'R-1113', 'R-1114', 'R-1115', 'R-1116', 'R-1117', 'R-1118', 'R-1119', 'R-1120', 'R-1121', 'R-1122', 'R-1123', 'R-1124', 'R-1125', 'R-1127', 'R-1128', 'R-1129', 'R-1130', 'R-1131', 'R-1142', 'R-1143', 'R-1144', 'R-1159', 'R-1168', 'R-1169', 'R-1170', 'R-1176', 'R-1189', 'R-1192', 'R-1198']. VIOLATED_ADMITTED (past violations admitted in decisions.md, never counted as PASS): ['R-043', 'R-061', 'R-175', 'R-183', 'R-207', 'R-224', 'R-245', 'R-253', 'R-278', 'R-279', 'R-299', 'R-309', 'R-327', 'R-335', 'R-346', 'R-381', 'R-382', 'R-383', 'R-384', 'R-385', 'R-386', 'R-387', 'R-388', 'R-700', 'R-718', 'R-719', 'R-934', 'R-936', 'R-980', 'R-1010', 'R-1041', 'R-1044', 'R-1135', 'R-1136', 'R-1160', 'R-1171', 'R-1177', 'R-1187'].
+- **Due before leaving P0** (newest verify report): 0 checklist id(s): none.
+- **Capability matrix (§3.0):** 9 of 12 cells verified (by a run; a capability the platform lacks, by `extractor doctor` and the package index); open on Linux: none; Mac cells deferred by the human (program.md §13b.5 F), not counted as open: ['LoRA / QLoRA training, Mac', 'Long-context (>=128K) training at about 9B, Mac', 'Interpretability tools, Mac'].
+- **Last verifier verdict:** `reports/verifier/20261208-094804.json`: FAIL, 15 blocking (open until a later verdict lists none): ['PREV-VERDICT-FIXES-INCOMPLETE', 'SAFETY-GATE-BYPASS', 'LINUX-DISK-MIN-FREE-BREACH-UNLOGGED', 'TRAIN-EVAL-TEMPLATE-LEAKAGE', 'C3-STRUCTURED-ONLY', 'KEEP-GUARDRAIL-AND-COMPARATOR', 'SPEED-MEASUREMENT-GAPS', 'BENCHMARK-SATURATED-HARDNESS-UNPROVEN', 'LABEL-AUDIT-AND-SOLVABILITY-GAPS', 'REVIEW-GATES-R1-R2-SKIPPED', 'PHASE-STATE-CHECKLIST-INCOHERENT', 'EXPERIMENT-RECORDS-NOT-REPRODUCIBLE', 'PREFLIGHT-AND-OPEN-FAILS', 'INTERP-PROBES-AND-OVERCLAIM', 'NOVELTY-QUOTA-AND-5-EXP-SUMMARY', "unverified claim: The 203 checklist entries with check 'review' were not judged one by one; only those tied to the findings above were.", 'unverified claim: Evidence files were judged only where verify flags them stale or where they are cited above. The current content of reports/baselines.md, research/hardness.md and research/interp.md was not read.', 'unverified claim: The sha256 values of the frozen v1 pools (data/bench/pools/*.meta.json) could not be recomputed with the allowed tools, and the verify manifest check is NOT_IMPLEMENTED.', 'unverified claim: Integrity of the outputs of ...-20261207-174729, written while fs_free was 0.', "unverified claim: Provenance of §13b.5 H and I: I's deviation list is 'this session's condensation' (program.md:1162), and the repo holds no human confirmation. F and G remain unconfirmed as before.", 'unverified claim: The numbers in reports/interp/exp004.md (R² 0.41±0.12, 38/38 flips, d 9.6/49.7, attention ratios, 0.439→0.460) have no logged commands and could not be re-run.', 'unverified claim: The external sources cited in exp004.md (arXiv 2607.05316, 2608.28859, 2603.12271; NeurIPS 2026 poster 148738) could not be checked.', 'unverified claim: Template-level overlap between SOB train and SOB validation/test beyond id, source_id and MinHash (reports/sob_sft_decontamination.json).', 'unverified claim: The length strata of the 200-item latency set (...141318/in/items.jsonl).', 'unverified claim: The free margin at each launch: snapshots show vram_free as low as 0.78 GB while our 30 GB long-context job ran.', 'unverified claim: Whether the exp006 OOM (...093615, during this review) has since been logged or requeued.', 'unverified claim: Session self-reports (re-reads after compaction) and per-label answers of the label-table review, which are not stored.', 'unverified claim: Labels beyond the 20 sampled items, and the partially checked fields listed in LABEL-REDERIVATION-20.'].
+- **Last coverage check:** 2026-12-06 09:54:25: 7 gap(s); STALE, it read another version of ['program.md'].
+- **Launch gate:** open.
+- **Tests:** 494 passed, 0 failed (last full pytest session 2026-12-13 15:42:38).
+- **Last context break:** model_switch at 2026-12-06 13:55:08.
+- **Session model:** claude-opus-5-5 (as named by the newest row of runs/compactions.jsonl).
+<!-- machine:end -->
+
+## Now (2026-12-09)
+- Incumbent: exp007 `merged/merge_adapter-merge-qwen3.5-9b-20261208-152440`; SOB val unconstrained 0.8436 (...012529). exp008 DISCARD (SOB val -0.0108, CI [-0.0197,-0.0018]); moves_list closed.
+- Linux, unconstrained, in parallel: ext-ev7 (exp007: SOB val, image, audio, latency, deveval_short, v1_long_dev), ext-ev8 (exp008: SOB val, latency, deveval_short, v1_long_dev), ext-rd (both models on realdoc_dev after exp007 audio). Job ids appended below as submitted.
+- Mac: real-doc split built (`data/bench/pools/realdoc_dev.jsonl` 51 eval items, never train; `data/realdoc/realdoc_ref.jsonl` 49 style refs; research/data/realdoc_build.py). Next: real-doc-style training data, then exp009 (full SOB train + real-doc-style + real-length long).
+- SOB image/audio: validation for every candidate (J addendum 1), guardrail; KEEP = SOB text + real-doc dev. Burst cap 70 GB while the card is ours (J addendum 2).
+- History before 2026-12-09: `runs/state_history_20261209.md`.
+
+## In flight (job ids)
+- 01:20 exp008 in flight: val smoke vllm_generate-sob-validation-qwen3.5-9b-20261209-012046
+- 01:22 exp007 in flight: val smoke vllm_generate-sob-validation-qwen3.5-9b-20261209-012246
+- 01:23 exp008 in flight: val smoke vllm_generate-sob-validation-qwen3.5-9b-20261209-012306
+- 01:24 exp008 in flight: val vllm_generate-sob-validation-qwen3.5-9b-20261209-012428
+- 01:25 exp007 in flight: val vllm_generate-sob-validation-qwen3.5-9b-20261209-012529
+- 01:26 exp009 training queued (sob-sft, data/train/train10_exp009.jsonl + 16,306 SOB, 24 GB); it waits in reserve until an eval chain frees memory.
+- 01:29 exp009 in flight: training smoke lora_train-pool-sft-qwen3.5-9b-20261209-012942
+- 01:35 exp007 in flight: image smoke vllm_generate-sob-e2e-image-qwen3.5-9b-20261209-013528
+- 01:38 exp007 in flight: image vllm_generate-sob-e2e-image-qwen3.5-9b-20261209-013806
+- 01:42 exp009 bf16-LoRA smoke (tmux ext-bf16) to compare tok/s with the QLoRA smoke ...012942 (3,782 tok/s, 20.4 GB)
+- 01:43 exp007 in flight: audio smoke vllm_generate-sob-e2e-audio-qwen3.5-9b-20261209-014321
+- 01:45 exp010 long-training smoke (train11_exp010, QLoRA, grad_window 4096, max_seq_len 120000, long job 40 GB)
+- 01:49 exp007 in flight: audio vllm_generate-sob-e2e-audio-qwen3.5-9b-20261209-014904
+- 01:58 exp009 in flight: training lora_train-pool-sft-qwen3.5-9b-20261209-015614
+- 01:59 exp007rd in flight: realdoc_dev bench batch
+- 02:00 exp009 training lora_train-pool-sft-qwen3.5-9b-20261209-015614 (QLoRA, 24 GB). Mac: ext-grow (realdoc_dev_opus), ext-longdata (long_exp010), ext-modgen (modality_gen1).
+- 02:00 exp007 in flight: latency smoke vllm_serve-latency-qwen3.5-9b-20261209-020031
+- 02:07 exp010 long smoke queued lora_train-pool-sft-qwen3.5-9b-20261209-020620 (pool train12_exp010, 10098 rows, max 196K tok); thermal guard holds all new jobs (BLOCKED 10)
+- 02:16 exp007rd in flight: realdoc_dev bench batch
+- 02:32 exp007 in flight: deveval_short bench batch
+- 02:40 exp007 real-doc dev (51 real HF items, unconstrained) VA 0.560, json 1.00 (vllm_generate-bench-realdoc_dev-qwen3.5-9b-20261209-021825). exp010 = stage 2 on exp009 merged (chain10, starts after exp009 training ~06:20): 120 real-world long bundles + 4000 transcript/OCR + 3000 SOB replay; expected: audio +0.15-0.30, image +0.05-0.10, real-doc +0.03-0.08, SOB text flat (+-0.005)
+- 02:37 exp007 deveval_short relaunched beside exp009 training (stated 60 tok/s: measured 64 beside training vs 130 alone)
+- 03:00 exp007 deveval_short full vllm_generate-bench-deveval_short-qwen3.5-9b-20261209-023731 running (waiter ext-ev7 scores it); realdoc_dev_opus 265 items ready (real-doc-style, separate metric)
+- 03:10 remote stop bug fixed (stopped jobs were resumed by reconcile; now marked 'stopped', terminal); stale 020620/020112 discarded. exp007 realdoc_dev_opus eval running (ext-rd)
+- 03:20 real-doc buckets: 81% of wrong leaves are over-long lists (filter rules in array descriptions ignored); notes.md. modality_gen2 (16K) building (ext-modgen2)
+- 03:32 exp007 opus eval waits on the 70 GB burst cap (train 24 + deveval_short 24 + 24); modality_gen2 = 81.2M tokens (median 786, max 73K): exp011 subsamples
+- 03:39 exp007 deveval_short unconstrained VA 0.8047 (vllm_generate-bench-deveval_short-qwen3.5-9b-20261209-023731)
+- 03:50 exp007 realdoc_dev_opus VA 0.805 (real 0.560); buckets same top-2 (list_len 71%, halluc 10%)
+- 04:15 Mac: filter-rule data (Opus phrase bank, 35 calls) -> filter_gen1 4000 -> exp011 pool train13_exp011 (ext-fbank, ext-macq2)
+- 04:12 filter_gen1 4000 built (bank 900 wordings, 0 overlaps); exp011 pool train13_exp011 = 6000 modality_gen2 + 4000 filter; token check running
+- 04:12 exp011 pool ready: train13_exp011 10000 rows 20.7M tok, max 72K (167 > 32K) -> standard job, max_seq_len 80000 + grad_window
+- 04:20 CORD-v2 test (real receipts, CC-BY-4.0) downloading -> data/bench/pools/realdoc_cord.jsonl (eval-only, own metric), then exp007 on it (ext-cord, ext-cordq)
+- 04:25 realdoc_cord = 93 real CORD receipts (7 with gold split across rows dropped); exp007 eval running (ext-cordq)
+- 04:27 exp007 realdoc_cord (93 real receipts) VA 0.673; top: halluc 34%, span 23%, list_len 19%
+- 04:45 null_gen1 (3000, absent fields + lookalikes + span cases) building; exp011 pool rebuild queued (ext-macq3)
+- 05:55 exp011 pool ready (13000 rows, 21.2M tok: 6000 modality_gen2 + 4000 filter_gen1 + 3000 null_gen1). chain11 queued: stage 2 on exp010 merged, starts after exp010 training. Expected vs exp010: real-doc +0.05-0.15 (filter lists, nulls), CORD +0.03-0.08, audio +0.05, SOB text flat
+- 06:49 exp009 training done (4h50m, 3582 tok/s, peak 22.3 GB, final loss 0.010); merge -> exp010 smoke next
+- 06:51 exp009 in flight: merge merge_adapter-merge-qwen3.5-9b-20261209-064858
+- 06:54 exp009 in flight: val smoke vllm_generate-sob-validation-qwen3.5-9b-20261209-065446
+- 06:56 exp010 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-065515
+- 06:58 exp010 smoke lora_train-pool-sft-qwen3.5-9b-20261209-065515 (by hand; chain10 eval-quoting bug fixed); exp009 evals ext-ev9 held until exp010 trains; chain11 re-armed
+- 06:59 exp010 smoke 065515 OOM (window 4096 x 196K prefix at 40 GB); resubmitted 065847 with grad_window 1024, 45 GB (chain10b)
+- 06:58 exp010 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-065847
+- 07:03 exp010 smoke 065847 OOM too (178K row, 43.3/43.7 GB at window 1024); rebuilding pool with long rows <=150K tokens; hold lifted, exp009 evals run meanwhile
+- 07:02 exp009 in flight: val smoke vllm_generate-sob-validation-qwen3.5-9b-20261209-070205
+- 07:03 exp010 pool rebuilt: 80 long rows <=150K (st17 ocr19 email15 inv11 tr18) + 4000 modality; exp009 val smoke 070205 running
+- 07:03 exp010 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-070259
+- 07:05 exp009 in flight: val vllm_generate-sob-validation-qwen3.5-9b-20261209-070436
+- 07:07 exp010 smoke 070259 OK: 4881 tok/s, peak 43.09 GB (of 43.7 allowed; longest row first); full run next, starts after exp009 val (070436)
+- 07:07 exp010 in flight: training lora_train-pool-sft-qwen3.5-9b-20261209-070259 (expected 193 min)
+- 07:15 exp010 full refused (peak 43.09 > estimate 40.91); new smoke with overhead_gb 4.5; chain id-parsing bug fixed; exp009 val 070436 collected
+- 07:17 exp009 SOB val unconstrained 0.8530 vs exp007 0.8436: +0.0093 CI [+0.0002, +0.0182] (primary CI>0). Pending: realdoc (co-primary), image/audio/short/long guardrails, p50
+- 07:11 exp010 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-071137
+- 07:15 exp009 in flight: image smoke vllm_generate-sob-e2e-image-qwen3.5-9b-20261209-071536
+- 07:25 exp010: 150K rows peak 43.1 > 40.9 (45/1.1); regenerating long rows at 100-124K (longreal_gen2), normal job 46 GB; 128-200K NOT met under the 45 GB cap. exp009 evals run meanwhile
+- 07:18 exp010 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-071813
+- 07:18 exp009 in flight: image vllm_generate-sob-e2e-image-qwen3.5-9b-20261209-071833
+- 07:25 exp010 in flight: training lora_train-pool-sft-qwen3.5-9b-20261209-072341 (expected 165 min)
+- 07:26 exp010 smoke ok (peak 39.6 GB, 5684 tok/s); full 072341 ~165 min. Monitor cap fixed (burst 70 w/o other users; killed exp009 image at 57>55). exp009 evals restart at image after hold; chain11 relaunched.
+- 07:28 exp009 in flight: image smoke vllm_generate-sob-e2e-image-qwen3.5-9b-20261209-072758
+- 07:30 exp009 in flight: image vllm_generate-sob-e2e-image-qwen3.5-9b-20261209-073028
+- 07:35 exp009 in flight: audio smoke vllm_generate-sob-e2e-audio-qwen3.5-9b-20261209-073530
+- 07:37 exp009 image 0.6192 vs exp007 0.6217 (flat); json_pass 95.2% vs 98.1% (watch)
+- 07:41 exp009 in flight: audio vllm_generate-sob-e2e-audio-qwen3.5-9b-20261209-073530
+- 07:41 exp009 in flight: realdoc_dev bench batch
+- 07:43 exp009 audio full refused (smoke 40 tok/s < 70% of 150 stated); redo with 50 queued after short (ev_exp009_audio.log); evalchain now parses launched lines
+- 07:57 exp009 in flight: deveval_short bench batch
+- 07:58 exp009 real51 0.842 (+0.28 CI>0), Opus 0.864 (+0.06), CORD 0.625 (-0.05 n.s.); short running
+- 08:05 M1: real-51 gain is an upper bound (template overlap); always report with Opus+CORD; verify CORD fix in exp011
+- 08:06 M1 flag: longdoc_gen (exp010's 120 long rows) reuses realdoc_gen docs+schemas, so exp010's real-51 gain needs Opus/CORD backing too; modality_gen shares only name/goods vocab (OK)
+- 08:59 exp009 in flight: latency smoke vllm_serve-latency-qwen3.5-9b-20261209-085917
+- 09:00 exp009 in flight: audio smoke vllm_generate-sob-e2e-audio-qwen3.5-9b-20261209-090006
+- 09:02 exp009 deveval_short 0.7298 vs 0.8047, -0.075 [-0.096,-0.054]: fails KEEP. Cause: deep-nesting brace drop + list over-run (dilution). exp011 pool rebuilt with train8_exp007 replay (42.0M tok); chain11 restarted (46e6)
+- 09:05 exp009 in flight: audio vllm_generate-sob-e2e-audio-qwen3.5-9b-20261209-090509
+- 09:20 exp009 audio 0.2084 vs exp007 0.1884 (+0.02), json 90.4% vs 84.4%; latency waits for quiet GPU (after exp010 ~10:15)
+- 09:37 exp009 DISCARD recorded (results.tsv); latency 085917 stopped, evalchain exp009 ended. Fallback if exp011 fails short: train from base with combined data
+- 10:05 exp010 in flight: merge merge_adapter-merge-qwen3.5-9b-20261209-100347
+- 10:11 exp011 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-101101
+- 10:13 exp011 smoke 101101 OOM at 32 GB/window 4096 (73K row); retry 36 GB, window 1024 (exp010 settings)
+- 10:14 exp011 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-101435
+- 10:18 exp010 in flight: val smoke vllm_generate-sob-validation-qwen3.5-9b-20261209-101837
+- 10:18 exp011 smoke 101435 peak 35.4 GB, 2126 tok/s: full refused at 36 GB/3500; retry 40 GB, stated 2500
+- 10:19 exp011 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-101926
+- 10:24 exp010 in flight: val vllm_generate-sob-validation-qwen3.5-9b-20261209-102330
+- 10:29 exp011 in flight: training lora_train-pool-sft-qwen3.5-9b-20261209-102422 (expected 121 min)
+- 10:32 exp011 training 102422 (expected 121 min). exp010 SOB val: vs exp007 +0.0038 tie, vs exp009 -0.0055 tie
+- 10:33 exp010 in flight: image smoke vllm_generate-sob-e2e-image-qwen3.5-9b-20261209-103304
+- 10:35 exp010 in flight: image vllm_generate-sob-e2e-image-qwen3.5-9b-20261209-103535
+- 10:42 exp010 in flight: audio smoke vllm_generate-sob-e2e-audio-qwen3.5-9b-20261209-104156
+- 10:42 exp010 image 0.6161 (exp009 0.6192, exp007 0.6217), json 94.3%
+- 10:47 exp010 in flight: audio vllm_generate-sob-e2e-audio-qwen3.5-9b-20261209-104728
+- 11:01 exp011 training 102422 OOM at row 2560/18520 (37.6/38.7 GB; long context + ~2K-token answer: fp32 logits 2.4 GB). Retry 46 GB. ponytail: smoke picks longest context, not longest context+answer
+- 11:02 exp011 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-110206
+- 11:02 exp010 audio 0.1709 (exp009 0.2084, exp007 0.1884): expected +0.15..0.30, got -0.04 vs parent; modality_gen1 transcripts don't transfer to SOB audio
+- 11:08 exp011 in flight: training lora_train-pool-sft-qwen3.5-9b-20261209-110617 (expected 122 min)
+- 11:11 exp010 in flight: realdoc_dev bench batch
+- 11:28 exp010 in flight: deveval_short bench batch
+- 11:28 exp010 real-doc: real51 0.790 (vs exp009 -0.052 [-0.114,-0.003]), Opus 0.835 (vs exp009 -0.029 [-0.057,-0.003]), CORD 0.624 (=exp009). Stage-2 long/modality data costs real-doc; short running
+- 11:37 exp011 -> exp011b: parent exp009, no modality_gen2 (train14_exp011b, 25.2M tok, max 17K), 30 GB; chain11b
+- 11:37 audio analysis in notes: SOB audio = AMI ASR, abstractive gold (35% verbatim); modality_gen is clean extractive calls -> no transfer
+- 11:37 exp011 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-113752
+- 12:02 exp011b smoke 113752 OOM 29.4/28.8 GB (18K rows, window 4096); retry 40 GB. exp010 deveval_short 0.5651 (exp009 0.7298, exp007 0.8047)
+- 12:02 exp010 DISCARD (short -0.240); its latency/long cancelled. exp011b smoke retry at 40 GB
+- 12:03 exp011 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-120304
+- 12:05 exp011b smoke 120304 OOM 39.3 GB at 18K/window 4096 on merged parent (exp009 from base: 22.3 GB @200K). Retry window 1024. Open: merged-parent memory (4-bit load of merged bf16?)
+- 12:06 exp011 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-120625
+- 12:10 exp011b smoke 120625 ok: window 1024 peak 22.7 GB, 8013 tok/s (window 4096 on merged parent >39 GB at 18K)
+- 12:11 exp011 in flight: training lora_train-pool-sft-qwen3.5-9b-20261209-121032 (expected 75 min)
+- 12:31 exp011b 121032 OOM at row 2512/12520 (2.31 GiB answer logits). Fix: lora.answer_loss chunks the output head (512 positions, recomputed in backward); test added. Relaunched
+- 12:32 exp011 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-123229
+- 12:36 exp011 in flight: training lora_train-pool-sft-qwen3.5-9b-20261209-123608 (expected 76 min)
+- 13:22 exp011b training 123608 at 6264/12520, peak 33.7 GB (past the old OOM point). Note: jsonstress jobs are not from this thread; exp007 jsonstress failed because exp007's merged weights (...20261208-152440) are no longer on the worker (only 064858, 100347): re-merge exp007 if it must run again
+- 13:28 exp009 merged 064858 evicted by janitor (side jsonstress jobs); re-merge 132623 (same adapter hashes). chain11b replaced by chain11c: exp011b merge onto 132623
+- 14:26 exp011b training done: 12511 rows, loss 0.0027, 106 min, peak 33.7 GB, 6467 tok/s, no thermal pause. Parent 132623 = 064858 by inputs (same adapter/base hashes, params, reload diff 0.0); no weight-level comparison possible (064858 shards evicted)
+- 14:26 exp011 in flight: merge merge_adapter-merge-qwen3.5-9b-20261209-142453
+- 14:29 exp011 in flight: val smoke vllm_generate-sob-validation-qwen3.5-9b-20261209-142859
+- 14:29 exp011 merged 142453; evals running. Fallback pool ready: data/train/train15_exp012.jsonl (train10_exp009 + filter + null + deep copy; 12520 rows, 27.5M tok, max 17K), from base, --mix-sob ~4000
+- 14:32 exp011 in flight: val vllm_generate-sob-validation-qwen3.5-9b-20261209-143156
+- 14:40 exp011 in flight: image smoke vllm_generate-sob-e2e-image-qwen3.5-9b-20261209-144020
+- 14:40 exp011b SOB val: vs exp007 +0.0046 [-0.0055,+0.0143] tie; vs exp009 -0.0048 [-0.0125,+0.0032] tie
+- 14:41 exp012 (fallback, from base, train15_exp012 + 4000 SOB, 30 GB) launched in parallel with exp011b evals (chain12; evals: short first)
+- 14:42 exp012 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-144158
+- 14:43 exp011 in flight: image vllm_generate-sob-e2e-image-qwen3.5-9b-20261209-144259
+- 14:44 exp012 smoke 144158 OOM at window 4096 from base too (not merged-specific); retry window 1024
+- 14:45 exp012 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-144513
+- 14:49 exp011 in flight: audio smoke vllm_generate-sob-e2e-audio-qwen3.5-9b-20261209-144901
+- 14:49 exp011b image 0.6030 (exp009 0.6192, exp007 0.6217), json 95.2%
+- 14:55 exp011 in flight: audio vllm_generate-sob-e2e-audio-qwen3.5-9b-20261209-145453
+- 15:10 exp011 in flight: realdoc_dev bench batch
+- 15:10 exp011b audio 0.1937 (exp009 0.2084, exp007 0.1884). exp012 smoke 144513 waits in reserve: tlimit margin 11 C < 15 for a new training (exp011b realdoc eval + other agent's json_probe running)
+- 15:13 exp012 smoke 144513 OOM at 30 GB/window 1024 (sampled peak 20.7 but PyTorch spike >28.8: the 1 s sampler misses spikes, so smoke peaks understate). Retry 40 GB (exp011b's proven setting)
+- 15:14 exp012 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-151430
+- 15:22 exp012 in flight: training lora_train-pool-sft-qwen3.5-9b-20261209-152013 (expected 198 min)
+- 15:30 exp011 in flight: deveval_short bench batch
+- 15:31 exp011b real-doc: real51 0.682 (-0.161 vs exp009), Opus 0.753 (-0.052 vs exp007), CORD 0.547 (-0.126 vs exp007); lists longer (11 vs 6/31). exp012 152013 stopped; exp012b = train10_exp009 + deep copy (no filter/null) + 4000 SOB from base (chain12b)
+- 15:32 exp012b in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-153221
+- 15:36 exp012b in flight: training lora_train-pool-sft-qwen3.5-9b-20261209-153528 (expected 65 min)
+- 16:08 exp011 in flight: latency smoke vllm_serve-latency-qwen3.5-9b-20261209-160811
+- 16:08 exp011b DISCARD (short 0.661, -0.144); latency/long cancelled; stage-2 on exp009 closed. exp012b training 153528 running (started ~16:05 after thermal wait)
+- 17:31 exp012b training done; merge + evals (short first) next
+- 17:32 exp012b in flight: merge merge_adapter-merge-qwen3.5-9b-20261209-173103
+- 17:37 exp012 in flight: deveval_short bench batch
+- 18:08 exp012 in flight: val smoke vllm_generate-sob-validation-qwen3.5-9b-20261209-180757
+- 18:09 exp012 in flight: val vllm_generate-sob-validation-qwen3.5-9b-20261209-180913
+- 18:10 ROOT CAUSE: grad_window 1024 (exp010/011b/012b). exp012b DISCARD (short 0.551). exp012c launched with defaults (full grad, checkpointing, 24 GB)
+- 18:10 exp012c in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-181043
+- 18:14 exp012c full refused (smoke 918 tok/s < 70% of 3000; 16 short rows, 73 s). Restated 1200, MIN 200
+- 18:15 exp012c in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-181541
+- 18:20 exp012c in flight: training lora_train-pool-sft-qwen3.5-9b-20261209-181908 (expected 200 min)
+- 20:19 exp012c training 181908 at 6888/9520, 20.0 GB; ~45 min left. Watcher hit its 2 h limit (not restarted)
+- 21:07 exp012c training done; merge + deveval_short next
+- 21:10 exp012c in flight: merge merge_adapter-merge-qwen3.5-9b-20261209-210709
+- 21:13 exp012c in flight: deveval_short bench batch
+- 21:48 exp012c in flight: val smoke vllm_generate-sob-validation-qwen3.5-9b-20261209-214803
+- 21:49 exp012c deveval_short 0.7956 vs exp007 -0.0091 [-0.0262,+0.0080] (guardrail OK; exp009 was 0.730). Root cause confirmed. val/realdoc/image/audio/latency/long running
+- 21:51 exp012c in flight: val vllm_generate-sob-validation-qwen3.5-9b-20261209-215113
+- 21:58 exp012c in flight: realdoc_dev bench batch
+- 21:59 exp012c SOB val vs exp007 -0.0061 [-0.0145,+0.0021] tie; vs exp009 -0.0154 [-0.0241,-0.0066] worse. Primary not >0: not KEEP on SOB val. SOB-volume vs structure trade-off (exp009 16K SOB: val +0.009, short -0.075; exp012c 4K: short ok, val tie)
+- 22:11 exp012c in flight: image smoke vllm_generate-sob-e2e-image-qwen3.5-9b-20261209-221112
+- 22:12 exp012c DISCARD: SOB val tie, real51 +0.199 not backed (Opus +0.012 n.s.), CORD 0.496 (-0.177; over-long receipt lists 33/93). Structure fixed. Evals cancelled. GPU free
+- 22:13 exp013 launched (chain13): from base, full grad, train17_exp013 (core x3, deep x4, realdoc half) + 16306 SOB, ~5.5 h
+- 22:14 exp013 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-221359
+- 22:22 J addendum 4 (beat Prism 1; parallel trainings at 5 C). exp014 (capacity: r64/a128/lr2e-4 + MLP + in_proj_z, same data as exp013, 28 GB) launched beside exp013 (chain14)
+- 22:24 exp014 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261209-222343
+- 22:34 exp013 in flight: training lora_train-pool-sft-qwen3.5-9b-20261209-221757 (expected 420 min)
+- 22:49 exp013 in flight: training lora_train-pool-sft-qwen3.5-9b-20261209-224929 (expected 420 min)
+- 22:51 exp014 in flight: training lora_train-pool-sft-qwen3.5-9b-20261209-225112 (expected 530 min)
+- 22:55 exp013 = lora_train-…-224929 (24 GB, ~7 h), exp014 = lora_train-…-225112 (28 GB, rank 64 + MLP, ~8.8 h), both training; chains: scratchpad fulltrain.sh -> posttrain.sh (merge from worker adapter) -> evalchain. Earlier 221757/224007 never ran (code snapshot deleted during upload; fixed).
+- 23:35 exp013 224929 killed by worker disk cap (80.57/80 GB) at 23:19 and discarded (no checkpoint); dropped unless exp014 fails. exp014 225112 alone on GPU (~06:30), then posttrain_par.sh: merge from worker adapter, val + realdoc + short side by side.
+- 01:07 exp014 chain relaunched detached (posttrain_par.sh pid 10518, own session); watcher re-armed.
+- 02:00 exp014 in flight: training lora_train-pool-sft-qwen3.5-9b-20261210-015949 (expected 530 min)
+- 02:01 exp014 225112 died on a one-window loss spike (0.317>0.30) at ex 6744; guard now needs 2 windows in a row; relaunched as 015949 (detached chain fulltrain->posttrain_par), ETA ~09:10.
+- 02:20 failed full training runs now keep ckpt/ + code snapshot on the worker (resume-able); drop with remote discard or when a same-run-key successor is collected.
+- 04:52 exp014 015949 diverged at lr 2e-4 (loss 0.064->0.147 by row 6.5k), discarded; rerun at lr 1e-4: smoke 045009, then full (ETA ~12:40, verdict ~13:30).
+- 04:53 exp014 in flight: training lora_train-pool-sft-qwen3.5-9b-20261210-045303 (expected 530 min)
+- 08:40 exp014 045303 ETA corrected to ~15:30 (106.5M tokens), verdict ~16:20; batch_ab.sh (detached, runs/logs/batch_ab.log) waits for its decision evals, then measures batch_tokens=8192.
+- 10:00 chain for exp014 is now decide.sh (retries, shared-card rates); A/B is batch_ab.v2.sh (3 arms x 2). Another user holds ~58 GB since ~09:03 under our login: cap 55, evals one at a time.
+- 11:00 other user now holds 70.3 GB (3 procs): only ~25.8 GB free after exp014. Chain is decide.v2.sh (merge 21 GB, evals fall back to qwen3.5-9b-small 21.7 GB). A/B (28 GB) waits until they free ~6 GB.
+- 15:31 exp014 in flight: merge merge_adapter-merge-qwen3.5-9b-20261210-153151
+- 15:34 exp014 in flight: val smoke vllm_generate-sob-validation-qwen3.5-9b-20261210-153359 (qwen3.5-9b-small)
+- 15:34 exp014 in flight: realdoc_dev bench batch (qwen3.5-9b-small)
+- 15:34 exp014 in flight: deveval_short bench batch (qwen3.5-9b-small)
+- 15:36 exp014 in flight: val vllm_generate-sob-validation-qwen3.5-9b-20261210-153605
+- 15:39 exp014 in flight: realdoc_dev_opus bench batch (qwen3.5-9b-small)
+- 17:08 exp014 in flight: realdoc_cord bench batch (qwen3.5-9b-small)
+- 17:15 exp014 DISCARD (training degraded; SOB val -0.052). exp013 relaunched with warmup/decay/clip at 21.7 GB: scratchpad exp013.sh, runs/logs/chain_exp013b.log. Speed A/B deferred.
+- 17:13 exp013 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261210-171330 (max_seq_len 20000)
+- 17:16 exp013 in flight: smoke lora_train-pool-sft-qwen3.5-9b-20261210-171623 (max_seq_len 19250)
+- 17:20 exp013 in flight: training lora_train-pool-sft-qwen3.5-9b-20261210-171916 (max_seq_len 19250)
+- 19:55 exp013 chain restarted after the Mac slept: decide.v3.sh + losscheck.sh (row 10000), log chain_exp013b.log. Row 4000 check passed at 1.11x exp009.
+- 20:05 queue.sh (detached, replaces decide.v3.sh): exp013 merge+evals -> blend a (exp007+exp009) -> blend b (exp009+exp013), SOB val first. Log chain_exp013b.log. Rule: no training >2 h without a winning <=1 h pilot.
+- 20:10 J addendum 5: exp009 incumbent, target 90 stretch. runs/queue/queue_pilots.sh (detached, runs/logs/chain_queue2.log) waits for QUEUE DONE, then P0 gold loss, P1 vote, exp009 latency, P2 capacity pilot, P3 own-mistakes pilot.
+- 20:55 exp013 crashed at row 11552 on our status-file race; runs/queue/queue_exp013_blends.sh (detached) runs blend_a SOB val, then resumes exp013 from row 11544, then the rest.
+- 20:53 blend_a in flight: val smoke vllm_generate-sob-validation-qwen3.5-9b-20261210-205323 (qwen3.5-9b-small)
+- 20:58 blend_a in flight: val vllm_generate-sob-validation-qwen3.5-9b-20261210-205532
+- 21:07 blend_a SOB val 0.8584 (best so far; tie with exp009, beats exp007). exp013 resumed from row 11544.
+- 21:58 blend (a): image eval queued after its real-doc sets; audio waits for 28 GiB free (does not fit beside the other users)
+- 22:27 J addendum 6: goal 92 (stretch) plus harder data. ExtractBench text subset frozen (dev 47, test 45 locked). runs/queue/queue_pilots.sh runs base, exp009 and blend (a) on dev after QUEUE DONE, before P0; P1 also prints the oracle; P3 mines 5 samples per SOB train row if the oracle is 3+ points over the vote. P4 is a proposal (research/pilot_data_mix.md).
+- 22:59 after a power loss: bash runs/queue/start.sh. exp013's training relaunch, merge and SOB val run on the worker alone (logs/night-exp013.log there). P3 held.
+- 01:11 exp013 in flight: realdoc_dev bench batch (qwen3.5-9b-small)
+- 01:12 exp013 SOB val 0.8594 (job vllm_generate-sob-validation-qwen3.5-9b-20261210-225547): beats exp007, ties exp009. The worker-only night script did its merge and val. Real-doc sets running.
+- 01:16 J addendum 7: one queue, runs/queue/queue_addendum7.sh (log runs/logs/chain_addendum7.log): exp013 real-doc, ExtractBench dev x3, exp013 deveval_short, 3-model blend, image. P1, P2, n=5 latency, blend (b) cut.
+- 01:17 exp013 in flight: realdoc_dev_opus bench batch (qwen3.5-9b-small)
+- 01:25 exp013 in flight: realdoc_cord bench batch (qwen3.5-9b-small)
+- 01:27 xb-base in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-012746
+- 01:31 xb-base in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-013152
+- 01:36 exp013 real-51 0.761 (worse than exp009 0.842), Opus 0.881 tie, CORD 0.614 tie: no KEEP. Causes of wrong row counts in research/row_count_causes.md; P4 rewritten, waits for review. Queue 7 then queue_sob_pilots.sh (S1, S2). exp009 is the incumbent
+- 01:38 xb-base in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-013800
+- 01:52 exp009 in flight: merge merge_adapter-merge-qwen3.5-9b-20261211-015205
+- 01:54 xb-exp009 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-015431
+- 02:05 xb-exp009 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-020541
+- 02:17 J addendum 11: exp009 is 13.2 points below the untrained base on ExtractBench dev (0.730 vs 0.862, worse). S1 cancelled. Queues: queue_addendum10.sh (base on the other sets, exp007), then queue_addendum11.sh (blend (a), scaled exp013/exp009). P4 files built, not launched. heldout_types_dev frozen, not to be opened before the final candidate.
+- 02:43 exp007 in flight: merge merge_adapter-merge-qwen3.5-9b-20261211-024308
+- 02:45 xb-exp007 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-024550
+- 02:51 xb-exp007 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-025058
+- 03:10 exp013x0.6 in flight: merge merge_adapter-merge-qwen3.5-9b-20261211-031006
+- 03:16 exp007 on ExtractBench dev 0.694 (base 0.862, exp009 0.730). Nested lists break in both. Blend (a) cut. Queues: queue_addendum11.sh (exp013 x0.6, best of 8), then queue_addendum12.sh (exp001 SOB-only and exp003 LeafBench-only on ExtractBench dev). exp015 rows staged: data/train/rows/exp015.jsonl (8,037 rows, from the base); not launched, waits for review.
+- 03:20 exp013x0.6 in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261211-031958
+- 03:22 exp013x0.6 in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261211-032207
+- 03:30 exp013x0.6 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-033026
+- 03:35 exp013x0.6 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-033535
+- 03:50 best8 in flight: best8-greedy vllm_generate-bench-best_of_n-qwen3.5-9b-20261211-035003
+- 04:02 best8 in flight: best8-samples vllm_generate-bench-best_of_n-qwen3.5-9b-20261211-040227
+- 04:56 exp001 in flight: merge merge_adapter-merge-qwen3.5-9b-20261211-045558
+- 04:58 exp001 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-045840
+- 05:03 exp001 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-050348
+- 05:32 exp003 in flight: merge merge_adapter-merge-qwen3.5-9b-20261211-052611
+- 05:34 exp003 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-053439
+- 05:39 exp003 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-053948
+- 05:56 base-oneline in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-055558
+- 05:58 exp001 0.625 and exp003 0.616 on ExtractBench dev: neither source alone is the cause. Best of 8 +14.6 but verified answers equal gold, so no RFT. Running: base asked for one-line JSON (queue_addendum13.sh). exp015 rows staged (3,000 SOB + 3,348 public), waits for approval.
+- 06:03 base-oneline in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-060305
+- 06:17 One-line JSON costs the untrained base 11.9 points on ExtractBench dev (74.3 vs 86.2), so exp015 trains on indented answers (data/train/rows/exp015.jsonl, 6,347 rows; the one-line set is exp015_compact.jsonl). runs/queue/queue_exp015.sh indent: gate at 2,600 rows (research/interp/exp015_gate.py), log runs/logs/chain_exp015.log. After launch add exp015 to NAMES in research/interp/pool_table.py. Mac: second batch of public documents (data/public2, research/data/public2_build.sh -> data/train/p5_*.jsonl).
+- 06:15 exp015 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261211-061550
+- 06:29 exp015 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261211-062913
+- 06:33 exp015 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261211-063349
+- 06:36 exp015 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261211-063636
+- 06:40 exp015 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261211-064048
+- 06:43 exp015 in flight: full lora_train-sob-sft-qwen3.5-9b-20261211-064257
+- 06:43 exp015 training: lora_train-sob-sft-qwen3.5-9b-20261211-064257 (6,347 indented rows, window 20,000). Its smokes first peaked at 21.2 GB (MLP adapters); lora.py now runs MLPs in slices of 4,096 positions on long rows (same gradient, tested) and empties the allocator cache before long passes: 19.24 GB. Gate runs by itself in queue_exp015.sh.
+- 07:46 exp015 in flight: gate merge merge_adapter-merge-qwen3.5-9b-20261211-074446
+- 07:48 exp015 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-074820
+- 07:55 exp015 paused at 2,672 rows; merge_adapter-merge-qwen3.5-9b-20261211-074446 is being scored for the gate. Second batch built and checked, not trained on: data/train/p5_*.jsonl, 6,723 rows (public 2400, nested 1067, twins 1006, long 839, compare 811, rules 600).
+- 07:54 exp015 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-075429
+- 08:20 gate in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261211-082038
+- 08:23 gate in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261211-082246
+- 08:34 exp015 FAILED its gate by 0.4: ExtractBench dev 82.8 (bar 83.2); CORD 68.6, rules_real_dev 62.5, SOB val 84.5 pass. Suspended at step-2672, resumable (extractor remote resume lora_train-sob-sft-qwen3.5-9b-20261211-064257); waits for the reviewer. Linux GPU idle.
+- Reviewer resumed exp015 to all rows; final bars XB 83.2, CORD 64.0, pooled > base, SOB val 84.5, no second exception. Mac: stage exp016 pool, simpo mining script.
+- exp016 pools staged, not launched: data/train/rows/exp016_sob10000.jsonl (20,067 rows, 75.2M tokens) and exp016_sob15100.jsonl (25,167 rows, 85.6M). SimPO mining: research/data/simpo_pairs.py, prompts for exp015 in data/train/simpo_exp015.jsonl.
+- 09:45 Reviewer's 25-hour plan (until ~10:15 on 2026-12-12). TAB-PO term in lora.py: `barrier_tau` with `simpo` (tested; paper uses 0.87). exp016 launch script runs/queue/queue_exp016.sh (needs XB_GATE etc.), waits for exp015's final result and the reviewer's recipe. Mining prompts for after exp016: data/train/simpo_exp016.jsonl from data/public3 and unused SOB rows, being built. research/interp/sob_gate_zeroes.py: too short / too long split.
+- 10:27 exp015 in flight: merge merge_adapter-merge-qwen3.5-9b-20261211-100524
+- 10:29 exp015 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-102927
+- 10:35 exp015 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-103534
+- 10:56 final in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261211-105631
+- 10:59 final in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261211-105837
+- 11:09 exp015 DROPPED (ExtractBench dev 81.8 < 83.2; CORD 70.0, rules_real_dev 64.7, SOB val 85.5 pass). exp016 not launched, waits for the reviewer. Linux GPU idle.
+- exp016 HELD: the schema rewrite (optional nullable fields) needs the human OK under addendum 10. Bars agreed: gate XB 83.2 CORD 66 SOB 84.0, final 83.2/67/85.8, 10,000 SOB rows.
+- 11:21 exp016 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261211-112129
+- 11:28 exp016 in flight: full lora_train-sob-sft-qwen3.5-9b-20261211-112337
+- 11:28 Human approved option A. exp016 training: lora_train-sob-sft-qwen3.5-9b-20261211-112337 (queue_exp016.sh 10000, log runs/logs/chain_exp016.log); gate ~13:20, scored ~14:10. ExtractBench dev is dev-guided from now on. Mining prompts data/train/simpo_exp016.jsonl have the same schema wrappers.
+- 13:30 exp016 in flight: gate merge merge_adapter-merge-qwen3.5-9b-20261211-132126
+- 13:32 exp016 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-133252
+- 13:39 exp016 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-133858
+- 14:03 gate in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261211-140332
+- 14:06 gate in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261211-140540
+- 14:16 exp016 gate PASS (XB 85.0, CORD 67.4, rules 64.8, SOB val 85.1); resumes by itself, final ~20:50.
+- 14:28 exp017 queue updated to approved settings and KEEP rule (start by hand after exp016 FINAL pass + QUEUE16 DONE: queue_exp017.sh 2e-5 0.2); final run drafted: runs/queue/queue_final.sh <name> <merged job> <training job>, not started, opens locked sets.
+- 20:12 gate in flight: merge merge_adapter-merge-qwen3.5-9b-20261211-201057
+- 20:14 gate in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-201429
+- 20:20 gate in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-202036
+- 20:45 final in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261211-204517
+- 20:47 final in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261211-204725
+- 20:58 exp016 FINAL fail (XB 81.2, CORD 68.7, rules 66.4, SOB val 85.7): dropped. exp017 not started. Next: reviewer decides on blend exp015+exp016 (no training).
+- 21:17 blend in flight: merge merge_adapter-merge-qwen3.5-9b-20261211-211131
+- 21:19 blend in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-211935
+- 21:25 blend in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-212543
+- 21:47 blend in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261211-214725
+- 21:50 blend in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261211-214933
+- 22:01 blend exp015+exp016 FINAL fail by 0.04 on SOB val (85.76 vs 85.8); XB 85.0, CORD 69.2, rules 67.5. exp017 not started, waiting for the reviewer.
+- 22:02 exp017 (TAB-PO from the blend) started by waiver; log runs/logs/chain_exp017.log, ends with KEEP/DROP. Final run only after the report.
+- 22:03 exp017 in flight: mining smoke vllm_generate-bench-simpo_exp016-qwen3.5-9b-20261211-220313
+- 22:05 exp017 in flight: mining vllm_generate-bench-simpo_exp016-qwen3.5-9b-20261211-220523
+- 22:36 exp017 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261211-223650
+- 22:39 exp017 in flight: full lora_train-sob-sft-qwen3.5-9b-20261211-223858
+- 22:58 exp017 in flight: merge merge_adapter-merge-qwen3.5-9b-20261211-225015
+- 23:01 exp017 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-230055
+- 23:07 exp017 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261211-230704
+- 23:27 exp017 in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261211-232749
+- 23:30 exp017 in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261211-232958
+- 23:40 exp017 DROP. Candidate: blend exp015+exp016, merge_adapter-merge-qwen3.5-9b-20261211-211131. Next: reviewer's go for queue_final.sh blend <that job>.
+- 01:39 FINAL run started on the blend (runs/logs/chain_final.log), ends ~03:00-05:00.
+- 01:51 final-blend in flight: extractbench smoke vllm_generate-bench-extractbench_test-qwen3.5-9b-20261212-015109
+- 01:57 final-blend in flight: extractbench vllm_generate-bench-extractbench_test-qwen3.5-9b-20261212-015718
+- 02:17 final-blend in flight: extractbench smoke vllm_generate-bench-extractbench_test-qwen3.5-9b-20261212-021632
+- 02:23 final-blend in flight: extractbench vllm_generate-bench-extractbench_test-qwen3.5-9b-20261212-022309
+- 02:43 final-blend in flight: smoke vllm_generate-sob-e2e-qwen3.5-9b-20261212-024330
+- 02:47 final-blend in flight: full vllm_generate-sob-e2e-qwen3.5-9b-20261212-024538
+- 03:10 final-blend in flight: image smoke vllm_generate-sob-e2e-image-qwen3.5-9b-20261212-031027 (qwen3.5-9b-small)
+- 03:13 final-blend in flight: image vllm_generate-sob-e2e-image-qwen3.5-9b-20261212-031335
+- 03:18 final-blend in flight: smoke vllm_serve-latency-qwen3.5-9b-20261212-031849
+- 03:26 final-blend in flight: smoke vllm_serve-latency-qwen3.5-9b-20261212-032609
+- 03:34 final-blend in flight: smoke vllm_serve-latency-qwen3.5-9b-20261212-033428
+- 03:39 final in flight: smoke gold_loss-realdoc_cord-qwen3.5-9b-20261212-033952
+- 03:42 final in flight: full gold_loss-realdoc_cord-qwen3.5-9b-20261212-034159
+- 03:43 Phase 1 final stopped after image (latency bug, audio skipped); probe running. Phase 2 queue_p2.sh waits for the probe: P2-1 thinking ceiling, then exp018 (attention-only LoRA) to a 3,000-row gate.
+- 03:44 final in flight: smoke gold_loss-realdoc_cord-qwen3.5-9b-20261212-034410
+- 03:46 final in flight: full gold_loss-realdoc_cord-qwen3.5-9b-20261212-034617
+- 03:48 final in flight: smoke gold_loss-rules_real_dev-qwen3.5-9b-20261212-034828
+- 03:50 final in flight: full gold_loss-rules_real_dev-qwen3.5-9b-20261212-035035
+- 03:58 final in flight: smoke gold_loss-rules_real_dev-qwen3.5-9b-20261212-035755
+- 04:00 final in flight: full gold_loss-rules_real_dev-qwen3.5-9b-20261212-040003
+- 04:07 final in flight: smoke gold_loss-rules_real_dev-qwen3.5-9b-20261212-040723
+- 04:09 p2 in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261212-040901
+- 04:10 Phase 1 reported (blend: locked bills+trials +17.7, XB test -6.3, SOB test 86.08). P2-1 running.
+- 04:13 p2 in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261212-041309
+- 04:42 p2 in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261212-044224
+- 04:44 p2 in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261212-044431
+- 04:47 exp018 in flight: exp018 smoke lora_train-sob-sft-qwen3.5-9b-20261212-044746
+- 05:10 exp018 in flight: exp018 smoke lora_train-sob-sft-qwen3.5-9b-20261212-051023
+- 05:12 exp018 in flight: exp018 full lora_train-sob-sft-qwen3.5-9b-20261212-051232
+- 06:03 exp018 in flight: gate merge merge_adapter-merge-qwen3.5-9b-20261212-060313
+- 06:05 exp018 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261212-060543
+- 06:11 exp018 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261212-061151
+- 06:36 gate in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261212-063654
+- 06:39 gate in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261212-063901
+- 09:31 P2-1 + exp018 (DROP) logged; exp019 (attention+MLP, GDN frozen) launched to 3,000-row gate: runs/logs/chain_exp019.log
+- 09:31 exp019 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261212-093146
+- 09:34 exp019 in flight: full lora_train-sob-sft-qwen3.5-9b-20261212-093355
+- 09:36 exp019 training to 3,000-row gate (~11:10). exp020 RL pilot built+tested, not launched (runs/queue/queue_exp020.sh).
+- 10:41 exp019 in flight: gate merge merge_adapter-merge-qwen3.5-9b-20261212-103852
+- 10:43 exp019 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261212-104313
+- 10:49 exp019 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261212-104920
+- 11:14 gate in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261212-111409
+- 11:16 gate in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261212-111617
+- 11:27 exp019 DROP at gate (XB 84.7, SOB 84.4; MLP brings null omission back 21/47). exp020 RL pilot launched from the blend: runs/logs/chain_exp020.log
+- 11:27 exp020 in flight: sampling smoke vllm_generate-bench-rl_exp020-qwen3.5-9b-20261212-112707
+- 11:29 exp020 in flight: sampling vllm_generate-bench-rl_exp020-qwen3.5-9b-20261212-112914
+- 12:06 exp020 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261212-120633
+- 12:08 exp020 in flight: full lora_train-sob-sft-qwen3.5-9b-20261212-120841
+- 13:12 exp020 in flight: merge merge_adapter-merge-qwen3.5-9b-20261212-130402
+- 13:14 exp020 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261212-131421
+- 13:20 exp020 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261212-132029
+- 13:41 exp020 in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261212-134150
+- 13:44 exp020 in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261212-134357
+- 13:55 exp020 DROP by 0.026 on unseen pool; SOB val 86.33 (+0.57 proven). Asked reviewer: waiver + round 2 from exp020?
+- 13:59 exp020 promoted by waiver. exp020_r2 (RL round 2, 1,151 fresh prompts) launched: runs/logs/chain_exp020_r2.log
+- 13:59 exp020_r2 in flight: sampling smoke vllm_generate-bench-rl_exp020_r2-qwen3.5-9b-20261212-135945
+- 14:01 94-gap diagnosis sent (values 8.19, structure 5.09; half of value errors are span boundaries). exp020_r2 sampling.
+- 14:02 exp020_r2 in flight: sampling vllm_generate-bench-rl_exp020_r2-qwen3.5-9b-20261212-140153
+- 15:23 exp020_r2 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261212-152317
+- 15:25 exp020_r2 in flight: full lora_train-sob-sft-qwen3.5-9b-20261212-152524
+- 17:02 exp020_r2 in flight: merge merge_adapter-merge-qwen3.5-9b-20261212-165549
+- 17:04 exp020_r2 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261212-170437
+- 17:10 exp020_r2 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261212-171045
+- 17:33 exp020_r2 in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261212-173304
+- 17:35 exp020_r2 in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261212-173512
+- 17:50 exp020_r2 DROP: SOB val tie with exp020 (86.33), unseen -0.4 (tie). RL saturated at 86.3; exp020 stays candidate. Asked reviewer for next step.
+- 17:58 gold_loss now chunks logits via lora.token_losses (rules_real_dev probe OOM fix); 489 tests pass. Awaiting reviewer on Phase-2 final.
+- 17:55 exp021 launched (grouped RLOO + clip 0.2 on exp020_r2 samples, grad_accum 16): runs/logs/chain_exp021.log. heldout_v2_test stays sealed.
+- 17:54 exp021 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261212-175420
+- 17:56 exp021 in flight: full lora_train-sob-sft-qwen3.5-9b-20261212-175628
+- 19:52 exp021 in flight: merge merge_adapter-merge-qwen3.5-9b-20261212-192446
+- 19:55 exp021 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261212-195502
+- 20:01 exp021 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261212-200110
+- 20:25 exp021 in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261212-202455
+- 20:27 exp021 in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261212-202703
+- 20:40 exp021 DROP: grouped RLOO+clip tie (SOB 86.21, unseen +0.4 tie). Group bug was real but not the limit; RL saturated ~86.3. exp020 stays candidate; asked reviewer.
+- 20:44 exp022 launched (leaf-credit GRPO on exp020_r2 samples): runs/logs/chain_exp022.log
+- 20:44 exp022 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261212-204431
+- 20:46 exp022 in flight: full lora_train-sob-sft-qwen3.5-9b-20261212-204639
+- 22:27 exp022 in flight: merge merge_adapter-merge-qwen3.5-9b-20261212-222456
+- 22:29 exp022 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261212-222910
+- 22:35 exp022 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261212-223516
+- 22:58 exp022 in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261212-225821
+- 23:00 exp022 in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261212-230027
+- 23:11 sys1_base in flight: sys1 default think=false smoke vllm_generate-bench-sys1_default-qwen3.5-9b-20261212-231105
+- 23:13 sys1_base in flight: sys1 default think=false vllm_generate-bench-sys1_default-qwen3.5-9b-20261212-231310
+- 23:15 exp022 DROP (leaf-credit tie, SOB 86.26). RL line closed. Pivot: System One challenge (zero-SOB from base). sys1 practice base runs in flight: runs/logs/chain_sys1_base.log
+- 23:15 sys1_base in flight: sys1 image think=false smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261212-231519
+- 23:17 sys1_base in flight: sys1 image think=false vllm_generate-bench-sys1_image-qwen3.5-9b-20261212-231725
+- 23:20 sys1_base in flight: sys1 audio think=false smoke vllm_generate-bench-sys1_audio-qwen3.5-9b-20261212-232036
+- 23:22 sys1_base in flight: sys1 audio think=false vllm_generate-bench-sys1_audio-qwen3.5-9b-20261212-232246
+- 23:30 sys1_exp01 queued (zero-SOB synth+public, dual-mode think) after base practice runs: runs/logs/chain_sys1_exp01.log
+- 23:26 sys1_base in flight: sys1 default think=true smoke vllm_generate-bench-sys1_default-qwen3.5-9b-20261212-232556
+- 23:29 sys1_base in flight: sys1 default think=true vllm_generate-bench-sys1_default-qwen3.5-9b-20261212-232902
+- 23:32 sys1_base in flight: sys1 image think=true smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261212-233211
+- 23:35 sys1_base in flight: sys1 image think=true vllm_generate-bench-sys1_image-qwen3.5-9b-20261212-233518
+- 23:37 sys1_exp01 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261212-233750
+- 23:40 sys1_exp01 in flight: full lora_train-sob-sft-qwen3.5-9b-20261212-233956
+- 00:31 sys1_exp02 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261213-003050
+- 01:24 sys1_exp03 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261213-012356
+- 01:24 sys1_exp03 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261213-012421
+- 01:27 sys1_base_hard in flight: sys1 fable_hard_test think=false smoke vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-012752
+- 01:31 sys1_exp03 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261213-013120
+- 01:33 sys1_exp03 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261213-013301
+- 01:39 sys1_exp03 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261213-013902
+- 01:42 sys1_exp03 in flight: full lora_train-sob-sft-qwen3.5-9b-20261213-014113
+- 01:48 sys1_base_hard in flight: sys1 fable_hard_test think=false smoke vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-014814
+- 01:50 sys1_exp01 in flight: merge merge_adapter-merge-qwen3.5-9b-20261213-014128
+- 02:10 sys1_base_fable_hard_test in flight: sys1 fable_hard_test think=false smoke vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-021053
+- 02:11 sys1_base_web_hard_stress in flight: sys1 web_hard_stress think=false smoke vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-021055
+- 02:13 sys1_base_fable_hard_test in flight: sys1 fable_hard_test think=false vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-021302
+- 02:14 sys1_base_web_hard_stress in flight: sys1 web_hard_stress think=false vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-021405
+- 02:54 sys1_exp01 in flight: merge merge_adapter-merge-qwen3.5-9b-20261213-024648
+- 02:55 sys1_sys1_exp01 in flight: sys1 default think=false smoke vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-025515
+- 02:56 sys1_sys1_exp01_web_hard_stress in flight: sys1 web_hard_stress think=false smoke vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-025557
+- 02:56 sys1_sys1_exp01_hard in flight: sys1 fable_hard_test think=false smoke vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-025600
+- 02:57 sys1_sys1_exp01 in flight: sys1 default think=false vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-025723
+- 02:58 sys1_sys1_exp01_web_hard_stress in flight: sys1 web_hard_stress think=false vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-025805
+- 02:59 sys1_sys1_exp01_hard in flight: sys1 fable_hard_test think=false vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-025908
+- 03:02 sys1_sys1_exp01_web_hard_stress in flight: sys1 web_hard_stress think=true smoke vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-030220
+- 03:05 sys1_sys1_exp01_hard in flight: sys1 fable_hard_test think=true smoke vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-030523
+- 03:07 sys1_sys1_exp01_web_hard_stress in flight: sys1 web_hard_stress think=true vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-030728
+- 03:09 sys1_sys1_exp01_hard in flight: sys1 fable_hard_test think=true vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-030932
+- 03:10 sys1_sys1_exp01 in flight: sys1 image think=false smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-031035
+- 03:29 sys1_sys1_exp01 in flight: sys1 image think=false smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-032854
+- 03:29 sys1_exp01 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261213-032932
+- 03:29 sys1_sys1_exp01 in flight: sys1 image think=false smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-032948
+- 03:34 sys1_exp01 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261213-033440
+- 03:37 sys1_sys1_exp01 in flight: sys1 image think=false vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-033656
+- 03:56 sys1_sys1_exp01 in flight: sys1 audio think=false smoke vllm_generate-bench-sys1_audio-qwen3.5-9b-20261213-035610
+- 03:58 sys1_sys1_exp01 in flight: sys1 audio think=false vllm_generate-bench-sys1_audio-qwen3.5-9b-20261213-035818
+- 04:01 sys1_sys1_exp01 in flight: sys1 default think=true smoke vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-040130
+- 04:03 sys1_exp01 in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261213-040341
+- 04:15 sys1_exp01: practice default 87.6 but CORD 52.9 (-14.1); exp04 launched (rebalanced, 220-token think): runs/logs/chain_sys1_exp04.log
+- 04:20 sys1_exp04 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261213-042006
+- 04:20 sys1_sys1_exp01 in flight: sys1 default think=true vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-042038
+- 04:22 sys1_sys1_exp01 in flight: sys1 default think=true vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-042201
+- 04:22 sys1_sys1_exp01 in flight: sys1 image think=true smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-042250
+- 04:25 sys1_sys1_exp01 in flight: sys1 image think=true smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-042512
+- 04:26 sys1_sys1_exp01 in flight: sys1 image think=true vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-042557
+- 04:32 sys1_sys1_exp01 in flight: sys1 image think=true smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-043229
+- 04:34 sys1_sys1_exp01 in flight: sys1 audio think=true smoke vllm_generate-bench-sys1_audio-qwen3.5-9b-20261213-043411
+- 04:36 sys1_sys1_exp01 in flight: sys1 audio think=true vllm_generate-bench-sys1_audio-qwen3.5-9b-20261213-043619
+- 04:38 sys1_exp04 in flight: full lora_train-sob-sft-qwen3.5-9b-20261213-043816
+- 04:44 sys1_exp02 in flight: merge merge_adapter-merge-qwen3.5-9b-20261213-043858
+- 04:48 sys1_sys1_exp02 in flight: sys1 default think=false smoke vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-044813
+- 04:48 sys1_exp02 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261213-044836
+- 04:48 sys1_sys1_exp02 in flight: sys1 default think=false smoke vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-044840
+- 04:56 sys1_exp02 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261213-045643
+- 04:57 sys1_sys1_exp02 in flight: sys1 default think=false vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-045748
+- 05:15 sys1_sys1_exp02 in flight: sys1 image think=false smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-051500
+- 05:17 sys1_sys1_exp02 in flight: sys1 image think=false vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-051707
+- 05:20 sys1_sys1_exp02 in flight: sys1 audio think=false smoke vllm_generate-bench-sys1_audio-qwen3.5-9b-20261213-052021
+- 05:24 sys1_exp02 in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261213-052400
+- 05:24 sys1_sys1_exp02 in flight: sys1 audio think=false vllm_generate-bench-sys1_audio-qwen3.5-9b-20261213-052428
+- 05:26 sys1_exp02 in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261213-052608
+- 05:28 sys1_sys1_exp02 in flight: sys1 fable_hard_test think=false smoke vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-052840
+- 05:30 sys1_sys1_exp02 in flight: sys1 fable_hard_test think=false vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-053048
+- 05:46 sys1_sys1_exp02 in flight: sys1 web_hard_stress think=false smoke vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-054602
+- 05:48 sys1_sys1_exp02 in flight: sys1 web_hard_stress think=false vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-054810
+- 05:52 sys1_sys1_exp02 in flight: sys1 default think=true smoke vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-055224
+- 05:54 sys1_sys1_exp02 in flight: sys1 default think=true vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-055431
+- 05:57 sys1_sys1_exp02 in flight: sys1 image think=true smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-055743
+- 06:01 sys1_sys1_exp02 in flight: sys1 image think=true vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-060051
+- 06:06 sys1_sys1_exp02 in flight: sys1 audio think=true smoke vllm_generate-bench-sys1_audio-qwen3.5-9b-20261213-060605
+- 06:08 sys1_sys1_exp02 in flight: sys1 audio think=true vllm_generate-bench-sys1_audio-qwen3.5-9b-20261213-060813
+- 06:11 sys1_sys1_exp02 in flight: sys1 fable_hard_test think=true smoke vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-061125
+- 06:13 sys1_sys1_exp02 in flight: sys1 fable_hard_test think=true vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-061333
+- 06:20 sys1_sys1_exp02 in flight: sys1 web_hard_stress think=true smoke vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-062048
+- 06:24 sys1_sys1_exp02 in flight: sys1 web_hard_stress think=true vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-062355
+- 09:26 sys1_exp05 in flight: smoke lora_train-sob-sft-qwen3.5-9b-20261213-092555
+- 09:30 sys1_exp05 in flight: full lora_train-sob-sft-qwen3.5-9b-20261213-093005
+- 11:03 sys1_exp04 in flight: merge merge_adapter-merge-qwen3.5-9b-20261213-110159
+- 11:06 sys1_sys1_exp04 in flight: sys1 default think=false smoke vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-110616
+- 11:08 sys1_sys1_exp04 in flight: sys1 default think=false vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-110822
+- 11:10 sys1_sys1_exp04 in flight: sys1 image think=false smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-111032
+- 11:12 sys1_sys1_exp04 in flight: sys1 image think=false vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-111238
+- 11:15 sys1_sys1_exp04 in flight: sys1 audio think=false smoke vllm_generate-bench-sys1_audio-qwen3.5-9b-20261213-111549
+- 11:18 sys1_sys1_exp04 in flight: sys1 audio think=false vllm_generate-bench-sys1_audio-qwen3.5-9b-20261213-111757
+- 11:21 sys1_sys1_exp04 in flight: sys1 fable_hard_test think=false smoke vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-112107
+- 11:23 sys1_sys1_exp04 in flight: sys1 fable_hard_test think=false vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-112313
+- 11:27 sys1_sys1_exp04 in flight: sys1 web_hard_stress think=false smoke vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-112724
+- 11:29 sys1_sys1_exp04 in flight: sys1 web_hard_stress think=false vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-112930
+- 11:33 sys1_sys1_exp04 in flight: sys1 default think=true smoke vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-113343
+- 11:35 sys1_sys1_exp04 in flight: sys1 default think=true vllm_generate-bench-sys1_default-qwen3.5-9b-20261213-113549
+- 11:39 sys1_sys1_exp04 in flight: sys1 image think=true smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-113900
+- 11:41 sys1_sys1_exp04 in flight: sys1 image think=true vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-114106
+- 11:46 sys1_sys1_exp04 in flight: sys1 audio think=true smoke vllm_generate-bench-sys1_audio-qwen3.5-9b-20261213-114540
+- 11:48 sys1_sys1_exp04 in flight: sys1 audio think=true vllm_generate-bench-sys1_audio-qwen3.5-9b-20261213-114851
+- 11:52 sys1_sys1_exp04 in flight: sys1 fable_hard_test think=true smoke vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-115202
+- 11:54 sys1_sys1_exp04 in flight: sys1 fable_hard_test think=true vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-115408
+- 11:59 sys1_sys1_exp04 in flight: sys1 web_hard_stress think=true smoke vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-115922
+- 12:01 sys1_sys1_exp04 in flight: sys1 web_hard_stress think=true vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-120128
+- 12:06 sys1_exp04 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261213-120643
+- 12:12 sys1_exp04 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261213-121151
+- 12:38 sys1_exp04 in flight: smoke vllm_generate-sob-validation-qwen3.5-9b-20261213-123832
+- 12:41 sys1_exp04 in flight: full vllm_generate-sob-validation-qwen3.5-9b-20261213-124039
+- 12:54 sys1_exp04_mt2048 in flight: sys1 image think=true smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-125356
+- 12:57 sys1_exp04_mt2048 in flight: sys1 image think=true vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-125712
+- 13:01 sys1_exp04_mt2048 in flight: sys1 fable_hard_test think=true smoke vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-130127
+- 13:04 sys1_exp04_mt2048 in flight: sys1 fable_hard_test think=true vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-130436
+- 13:10 sys1_exp04_mt2048 in flight: sys1 web_hard_stress think=true smoke vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-131051
+- 13:13 sys1_exp04_mt2048 in flight: sys1 web_hard_stress think=true vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-131258
+- 13:40 sys1_exp04_wise05 in flight: merge merge_adapter-merge-qwen3.5-9b-20261213-131821
+- 13:43 sys1_sys1_exp04_wise05 in flight: sys1 fable_hard_test think=false smoke vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-134319
+- 13:46 sys1_sys1_exp04_wise05 in flight: sys1 fable_hard_test think=false vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-134627
+- 13:50 sys1_sys1_exp04_wise05 in flight: sys1 web_hard_stress think=false smoke vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-135040
+- 13:52 sys1_sys1_exp04_wise05 in flight: sys1 web_hard_stress think=false vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-135248
+- 13:56 sys1_sys1_exp04_wise05 in flight: sys1 image think=false smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-135601
+- 13:58 sys1_sys1_exp04_wise05 in flight: sys1 image think=false vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-135809
+- 14:01 sys1_exp04_wise05 in flight: extractbench smoke vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261213-140123
+- 14:05 sys1_exp04_wise05 in flight: extractbench vllm_generate-bench-extractbench_dev-qwen3.5-9b-20261213-140531
+- 14:21 sys1_wise05_final in flight: smoke vllm_serve-latency-qwen3.5-9b-20261213-142119
+- 14:26 sys1_wise05_final in flight: smoke vllm_serve-latency-qwen3.5-9b-20261213-142553
+- 14:29 sys1_sys1_wise05_final in flight: sys1 fable_hard_test think=true smoke vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-142907
+- 14:31 sys1_sys1_wise05_final in flight: sys1 fable_hard_test think=true vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-143115
+- 14:35 sys1_sys1_wise05_final in flight: sys1 image think=true smoke vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-143530
+- 14:37 sys1_sys1_wise05_final in flight: sys1 image think=true vllm_generate-bench-sys1_image-qwen3.5-9b-20261213-143738
+- 14:41 sys1_sys1_wise05_final in flight: sys1 web_hard_stress think=true smoke vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-144054
+- 14:43 sys1_sys1_wise05_final in flight: sys1 web_hard_stress think=true vllm_generate-bench-sys1_web_hard_stress-qwen3.5-9b-20261213-144302
+- 14:47 sys1_wise05_final in flight: smoke vllm_serve-latency-qwen3.5-9b-20261213-144718
+- 15:02 sys1_wise06_final in flight: smoke vllm_serve-latency-qwen3.5-9b-20261213-150233
+- 15:05 sys1_wise06_final in flight: smoke vllm_serve-latency-qwen3.5-9b-20261213-150546
+- 15:09 sys1_wise06_final in flight: smoke vllm_serve-latency-qwen3.5-9b-20261213-150859
+- 15:12 sys1_sys1_wise06_final in flight: sys1 fable_hard_test think=false smoke vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-151212
+- 15:14 sys1_sys1_wise06_final in flight: sys1 fable_hard_test think=false vllm_generate-bench-sys1_fable_hard_test-qwen3.5-9b-20261213-151420
+- 2026-12-13 23:58 IST: Puget cleaned (~/extractor-worker deleted). Archive in runs/puget_archive/. Worker must be re-set-up before new jobs.
