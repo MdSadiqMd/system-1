@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from extractor!")
+"""Extractor: near-9B long-context structured-extraction model program."""

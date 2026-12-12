@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# extractor program artifacts (never committed)
+/data/
+/runs/
+/models/
+/bench_data/
+/ckpt/
+/final/
+.incoming/
+.gpu_ledger.json*
+*.lock.flock

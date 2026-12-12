@@ -1,17 +1,66 @@
 [project]
 name = "extractor"
 version = "0.1.0"
-description = "Add your description here"
+description = "Open-weight System-1 structured-extraction model: benchmark, training and evaluation"
 readme = "README.md"
-authors = [
-    { name = "Md.Sadiq", email = "mohammadsadiq4950@gmail.com" }
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "bitsandbytes>=0.50.2 ; sys_platform == 'linux'",
+    "datasets>=5.2.0",
+    "filelock>=4.3.3",
+    "flash-linear-attention>=0.6.1 ; sys_platform == 'linux'",
+    "huggingface-hub>=2.6.0",
+    "jsonschema>=4.26.0",
+    "mlx>=0.32.5 ; sys_platform == 'darwin'",
+    "mlx-lm>=0.32.2 ; sys_platform == 'darwin'",
+    "numpy>=1.24,<2.3",
+    "peft>=0.22.0",
+    "psutil>=7.2.2",
+    "pyarrow>=20",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    "torch>=2.14.0",
+    "transformers>=5.22.2",
+    "vllm==0.34.0 ; sys_platform == 'linux'",
+    "zstandard>=0.26.0",
 ]
-requires-python = ">=3.12"
-dependencies = []
 
 [project.scripts]
-extractor = "extractor:main"
+extractor = "extractor.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.12.8,<0.13.0"]
 build-backend = "uv_build"
+
+[tool.uv]
+# vLLM lists the Anthropic SDK as a dependency but never imports it; program.md §3.2 forbids it.
+exclude-dependencies = ["anthropic"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["src/extractor/sob/vendor", "parked", "research"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "PERF", "PL"]
+# PLR2004: small literal thresholds are clearer inline than as one-use constants.
+# PLR0913: job/launch functions take explicit keyword arguments by design.
+# PLC0415: accelerator libraries (torch, vllm, mlx) are imported lazily on purpose.
+ignore = ["PLR2004", "PLR0913", "PLC0415"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
