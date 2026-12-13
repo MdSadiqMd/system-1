@@ -1,0 +1,33 @@
+# Machine-readable copy of program.md §0. The human edits this; the program treats it as read-only.
+# This is the ONLY file that names model IDs (§0b).
+CONTROLLER: mac
+WORKER_SSH_HOST: linux-gpu
+WORKER_ROOT: extractor-worker
+LINUX_GPU_CAP_GB: 55  # our own processes cap (ignoring other users); 4 GiB physical free-margin guard stays on
+LINUX_GPU_LONGCTX_CAP_GB: 45  # was 30; per-job size of one >=128K job, within the 55 (§13b.5 J)
+LINUX_GPU_JOB_GB: 24  # added 2026-12-09: size of one standard job, used by the 'free for a job' checks
+LINUX_GPU_BURST_CAP_GB: 70  # added 2026-12-09 (temporary, §13b.5 J burst addendum): combined cap only while no other user's process is on the GPU
+LINUX_GPU_FREE_MARGIN_GB: 4
+LINUX_RAM_CAP_GB: 40
+LINUX_CPU_THREADS: 16
+LINUX_DISK_BUDGET_GB: 80
+LINUX_DISK_MIN_FREE_GB: 30
+MAC_GPU_CAP_GB: 30
+MAC_DISK_MIN_FREE_GB: 30
+PLATFORM: auto
+REFERENCE_BACKEND: linux-cuda-vllm
+PATHS:
+  data: data
+  cache: .cache
+  runs: runs
+  models: models
+CLAUDE_ACCESS: claude-code-only
+CLAUDE_CONCURRENCY: 4
+GENERATOR_MODEL: claude-opus-5-5  # was claude-fable-5-2; switched by the human 2026-12-06 (program.md §13b.5 H)
+REVIEWER_MODEL: claude-opus-5-5
+REFERENCE_MODELS: [claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5]  # Fable removed 2026-12-06 (§13b.5 H)
+MAX_PARAMS: 9.0e9
+MIN_PARAMS: 8.0e9
+TARGET_CONTEXT: 262144
+PUBLISH: false
+HF_REPO: null
