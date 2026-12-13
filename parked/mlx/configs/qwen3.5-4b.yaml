@@ -1,0 +1,18 @@
+# Qwen3.5-4B on the Mac (MLX-LM, provisional backend), for the Mac/Linux calibration (§3.4).
+# Measured values and their sources: research/notes.md.
+kind: mlx_generate
+model: Qwen/Qwen3.5-4B
+revision: 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
+gpu_gb: 11
+params:
+  # §3.1: the same quantization for every model compared on this backend.
+  quant_bits: 8
+  template_kwargs: {enable_thinking: false}
+  completion_batch_size: 16
+  prefill_batch_size: 8
+  prefill_step_size: 512
+  # Text only: MLX-LM drops the vision tower and the MTP head when it converts the model.
+  unloaded_prefixes: [model.visual., mtp.]
+  # Same value as the measured Qwen3.5-2B config; replaced by this model's smoke.
+  overhead_gb: 2.0
+  checkpoint_every: 32

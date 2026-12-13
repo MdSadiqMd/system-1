@@ -1,0 +1,19 @@
+# Qwen3.5-2B on the Mac (MLX-LM, provisional backend): the smoke model of the Mac job path.
+# Measured values and their sources: research/notes.md.
+kind: mlx_generate
+model: Qwen/Qwen3.5-2B
+revision: 15852e8c16360a2fea060d615a32b45270f8a8fc
+gpu_gb: 8
+params:
+  # §3.1: the same quantization for every model compared on this backend.
+  quant_bits: 8
+  template_kwargs: {enable_thinking: false}
+  completion_batch_size: 16
+  prefill_batch_size: 8
+  prefill_step_size: 512
+  # Text only: MLX-LM drops the vision tower and the MTP head when it converts the model.
+  unloaded_prefixes: [model.visual., mtp.]
+  # Smoke 20261206-023257: allocator peak 4.07 GiB - weights 1.87 - about 1.7 of KV in use
+  # = about 0.5; the process held 0.76 more outside the allocator limit. 2.0 keeps a margin.
+  overhead_gb: 2.0
+  checkpoint_every: 32
